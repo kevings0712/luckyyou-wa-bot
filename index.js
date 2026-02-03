@@ -9,19 +9,29 @@ const WHATSAPP_TOKEN = process.env.WHATSAPP_TOKEN;
 const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID;
 const MAKE_WEBHOOK_URL = process.env.MAKE_WEBHOOK_URL;
 
-// Verificación de Meta
+// ✅ Health check (para despertar Render)
+app.get("/health", (req, res) => {
+  res.status(200).json({ ok: true, ts: Date.now() });
+});
+
+// ✅ Verificación de Meta
 app.get("/webhook", (req, res) => {
+  console.log("📩 GET /webhook query:", req.query);
+
   const mode = req.query["hub.mode"];
   const token = req.query["hub.verify_token"];
   const challenge = req.query["hub.challenge"];
 
   if (mode === "subscribe" && token === VERIFY_TOKEN) {
+    console.log("✅ Webhook verified by Meta");
     return res.status(200).send(challenge);
   }
+
+  console.log("❌ Webhook verification failed");
   return res.sendStatus(403);
 });
 
-// Mensajes entrantes
+// ✅ Mensajes entrantes
 app.post("/webhook", async (req, res) => {
   res.sendStatus(200);
 
@@ -35,14 +45,12 @@ app.post("/webhook", async (req, res) => {
     const from = message.from;
     const text = message.text?.body || "";
 
-    const makeResp = await axios.post(MAKE_WEBHOOK_URL, {
-      from,
-      text
-    });
+    let reply = "Gracias por escribirnos 😊 En breve te atendemos.";
 
-    const reply =
-      makeResp.data?.reply ||
-      "Gracias por escribirnos 😊 En breve te atendemos.";
+    if (MAKE_WEBHOOK_URL) {
+      const makeResp = await axios.post(MAKE_WEBHOOK_URL, { from, text });
+      if (makeResp.data?.reply) reply = makeResp.data.reply;
+    }
 
     await axios.post(
       `https://graph.facebook.com/v20.0/${PHONE_NUMBER_ID}/messages`,
@@ -64,7 +72,4 @@ app.post("/webhook", async (req, res) => {
 });
 
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () =>
-  console.log("🚀 Server running on port", PORT)
-);
-
+app.listen(PORT, () => console.log("🚀 Server running on port", PORT));
