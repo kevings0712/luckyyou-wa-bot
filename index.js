@@ -47,10 +47,21 @@ app.post("/webhook", async (req, res) => {
 
     let reply = "Gracias por escribirnos 😊 En breve te atendemos.";
 
+    console.log("📌 MAKE_WEBHOOK_URL:", MAKE_WEBHOOK_URL ? "SET" : "MISSING");
+    console.log("📩 Mensaje recibido:", { from, text });
+
     if (MAKE_WEBHOOK_URL) {
       const makeResp = await axios.post(MAKE_WEBHOOK_URL, { from, text });
-      if (makeResp.data?.reply) reply = makeResp.data.reply;
+
+      console.log("📦 Respuesta de Make:", makeResp.data);
+
+      if (makeResp.data?.reply) {
+        reply = makeResp.data.reply;
+      } else {
+        console.log("⚠️ Make respondió sin 'reply'");
+      }
     }
+
 
     await axios.post(
       `https://graph.facebook.com/v20.0/${PHONE_NUMBER_ID}/messages`,
